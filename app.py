@@ -6,7 +6,7 @@ API endpoints used by the site widget:
 """
 
 # On ZeroGPU, `spaces` must be imported before anything initializes torch,
-# so the model can be moved to "cuda" at startup (decision D21).
+# so the model can be moved to "cuda" at startup.
 try:
     import spaces  # noqa: F401
 except ImportError:  # running locally without the spaces package
@@ -27,7 +27,7 @@ log = logging.getLogger("portfolio-chatbot")
 
 settings = load_settings()
 
-# Built now, then rebuilt from the live site every content_refresh_minutes (D27).
+# Built now, then rebuilt from the live site every content_refresh_minutes.
 # If the site is unreachable, the bot answers "unavailable" and keeps retrying.
 index = RefreshingIndex(lambda: build_index(settings),
                         max_age=settings.content_refresh_minutes * 60, retry_after=60)
@@ -35,7 +35,7 @@ index = RefreshingIndex(lambda: build_index(settings),
 if settings.generator == "groq":
     from rag.groq import GroqGenerator
 
-    # Hosted API: no GPU on the Space, so visitors never hit a GPU allowance (D23).
+    # Hosted API: no GPU on the Space, so visitors never hit a GPU allowance.
     try:
         answer_writer = GroqGenerator(settings.gen_model, reasoning_effort=settings.reasoning_effort)
     except ValueError:

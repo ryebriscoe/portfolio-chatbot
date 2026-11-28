@@ -1,4 +1,4 @@
-"""Scoring for the evaluation set (decision D13)."""
+"""Scoring for the evaluation set."""
 
 import datetime
 import statistics

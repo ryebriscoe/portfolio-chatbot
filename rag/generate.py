@@ -24,7 +24,7 @@ THINK_OPEN, THINK_CLOSE = "<think>", "</think>"
 
 def chat_inputs(tokenizer, messages: list[dict[str, str]]):
     """Tokenize a chat. Thinking is turned off: Qwen3-style models otherwise
-    write a long reasoning section before answering (decision D20). Templates
+    write a long reasoning section before answering. Templates
     without a thinking switch ignore the extra argument."""
     return tokenizer.apply_chat_template(
         messages, add_generation_prompt=True, return_tensors="pt", return_dict=True, enable_thinking=False

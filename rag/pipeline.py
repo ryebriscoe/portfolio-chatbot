@@ -37,9 +37,9 @@ class Bot:
     def __init__(self, settings: Settings, index: "Index | RefreshingIndex | None", generator: Generator,
                  limiter: RateLimiter | None = None):
         self.settings = settings
-        self._index = index  # an Index, a RefreshingIndex (D27), or None if content failed to load (D12)
+        self._index = index  # an Index, a RefreshingIndex, or None if content failed to load
         self.generator = generator
-        self.limiter = limiter  # per-visitor question limits (D28); None means no limit
+        self.limiter = limiter  # per-visitor question limits; None means no limit
 
     @property
     def index(self) -> Index | None:
@@ -66,7 +66,7 @@ class Bot:
         # 2. Retrieve the chunks that best match the question.
         turns = sanitize_history(history, s.history_turns)
         hits = index.search(retrieval_query(question, turns), s.top_k, s.min_score)
-        if not hits:  # nothing on the site matches: answer without the model (D17)
+        if not hits:  # nothing on the site matches: answer without the model
             yield {"answer": NOT_COVERED_REPLY, "sources": [], "done": True}
             return
         if self.limiter and not self.limiter.allow(client):  # only questions that reach the model count
@@ -88,6 +88,6 @@ class Bot:
         answer = answer.strip()
         if is_not_covered(answer):
             sources = []
-        else:  # link the retrieved pages closest to what the answer says (D26)
+        else:  # link the retrieved pages closest to what the answer says
             sources = select_sources(index.rank_by_answer(answer, hits, s.source_retrieval_weight), s.max_sources, s.source_margin)
         yield {"answer": answer, "sources": sources, "done": True}

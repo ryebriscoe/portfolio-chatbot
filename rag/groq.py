@@ -1,4 +1,4 @@
-"""Text generation through Groq's hosted API (decision D23).
+"""Text generation through Groq's hosted API.
 
 Groq serves open models (Llama, Qwen, ...) through an OpenAI-style chat API.
 Using it instead of ZeroGPU means visitors never hit a per-person GPU

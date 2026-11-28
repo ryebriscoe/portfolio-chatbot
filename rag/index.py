@@ -1,11 +1,11 @@
 """In-memory search index: NumPy cosine similarity plus a keyword bonus.
 
 The index is a (n_chunks, dim) array of L2-normalized embeddings and the
-parallel list of chunks; row i belongs to chunk i (decision D10). With
+parallel list of chunks; row i belongs to chunk i. With
 normalized rows, the dot product of a row and the query is their cosine
 similarity ("meaning" score). A chunk's final score is:
 
-    meaning + keyword_weight * keyword        (decision D16)
+    meaning + keyword_weight * keyword
 """
 
 from typing import Protocol
@@ -22,7 +22,7 @@ class Embedder(Protocol):
 
 
 def with_prefix(texts: list[str], prefix: str, is_query: bool) -> list[str]:
-    """Some embedding models want an instruction in front of questions (D15)."""
+    """Some embedding models want an instruction in front of questions."""
     return [prefix + t for t in texts] if is_query and prefix else list(texts)
 
 
@@ -31,7 +31,7 @@ class FastEmbedEmbedder:
 
     On ZeroGPU, running torch in the main process (even on CPU) breaks the
     GPU workers, so search uses ONNX and torch only runs for generation
-    (decision D21). The vectors match the torch version (cosine 1.0).
+   . The vectors match the torch version (cosine 1.0).
     """
 
     def __init__(self, model_name: str, query_prefix: str = ""):
@@ -69,7 +69,7 @@ class Index:
     def rank_by_answer(self, answer: str, hits: list[tuple[Chunk, float]],
                        retrieval_weight: float = 0.0) -> list[tuple[Chunk, float]]:
         """Re-rank retrieved chunks by how closely each matches the final answer,
-        so source links reflect what the answer actually talks about (D26):
+        so source links reflect what the answer actually talks about:
 
             score = match to the answer + retrieval_weight * search score
 

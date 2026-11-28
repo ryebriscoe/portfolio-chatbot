@@ -1,7 +1,7 @@
-"""Keep the search index in step with the site (decision D27).
+"""Keep the search index in step with the site.
 
 The Space loads chatbot-content.json at startup. With answers coming from
-Groq (D23) the Space rarely restarts, so the index is rebuilt in the
+Groq the Space rarely restarts, so the index is rebuilt in the
 background once it is older than `max_age`. Visitors keep getting answers
 from the old index while it rebuilds. If a rebuild fails (for example the
 site is briefly down), the old index stays and another try happens after

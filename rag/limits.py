@@ -1,4 +1,4 @@
-"""Per-visitor question limits (decision D28).
+"""Per-visitor question limits.
 
 All visitors share one Groq account with a daily request limit, and the
 Space's /ask API is public. Without a per-visitor limit, one script could

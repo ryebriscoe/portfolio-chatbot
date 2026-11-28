@@ -1,4 +1,4 @@
-"""Split Documents into retrieval chunks (spec §4.1).
+"""Split Documents into retrieval chunks.
 
 Every document gets a summary chunk (#0) built from its front matter, then
 body chunks of roughly min_words..max_words words, each prefixed with the

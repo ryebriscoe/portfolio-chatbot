@@ -1,4 +1,4 @@
-"""Prompt assembly, input validation, and source selection (decision D11)."""
+"""Prompt assembly, input validation, and source selection."""
 
 import re
 
@@ -24,7 +24,7 @@ CONTEXT:"""
 
 NO_CONTENT = "(no relevant content found on the site)"
 # The exact sentence from rule 2. Sent directly, without running the model,
-# when no chunk matches the question (decision D17).
+# when no chunk matches the question.
 NOT_COVERED_REPLY = (
     "That isn't covered on Ariya's portfolio. You can reach him at ariyabriscoe@gmail.com or LinkedIn."
 )
@@ -74,7 +74,7 @@ def is_follow_up(question: str) -> bool:
 
 def retrieval_query(question: str, history: list[tuple[str, str]]) -> str:
     """Search with the previous question too, but only for follow-ups, so a
-    new topic isn't mixed with the last one (decision D26)."""
+    new topic isn't mixed with the last one."""
     return f"{history[-1][0]}\n{question}" if history and is_follow_up(question) else question
 
 
@@ -95,7 +95,7 @@ def build_messages(question: str, history: list[tuple[str, str]], hits: list[Hit
 
 def select_sources(hits: list[Hit], max_sources: int, margin: float | None = None) -> list[dict[str, str]]:
     """Up to max_sources links, best first: each page shown once, and (with a
-    margin) only pages scoring within `margin` of the best one (decision D26)."""
+    margin) only pages scoring within `margin` of the best one."""
     if not hits:
         return []
     cutoff = hits[0][1] - margin if margin is not None else float("-inf")

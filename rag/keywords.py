@@ -1,4 +1,4 @@
-"""Keyword matching to complement meaning-based search (decision D16).
+"""Keyword matching to complement meaning-based search.
 
 Embeddings are good at meaning ("built a web backend" ~ "server-side app")
 but can rank an exact term like "PostgreSQL" or "computer vision" too low.

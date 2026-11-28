@@ -16,7 +16,7 @@ print("torch" in sys.modules)
 
 def test_embedding_never_loads_torch():
     # On ZeroGPU, using torch in the main process (even on CPU) breaks the GPU
-    # workers, so search embeddings must run without torch (decision D21).
+    # workers, so search embeddings must run without torch.
     out = subprocess.run([sys.executable, "-c", SCRIPT], capture_output=True, text=True, cwd=".")
     assert out.returncode == 0, out.stderr[-2000:]
     assert out.stdout.strip().splitlines()[-1] == "False"

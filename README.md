@@ -14,8 +14,8 @@ A chatbot that answers questions about my portfolio,
 the site and links to where each answer came from.
 
 Built for the Generative AI with Large Language Models certificate
-(DeepLearning.AI and AWS). Design decisions are in the
-[decision log](https://github.com/ryebriscoe/ryebriscoe.github.io/blob/main/docs/rag-chatbot/decisions.md).
+(DeepLearning.AI and AWS). Test scores and an overview are in the
+[project notes](https://github.com/ryebriscoe/ryebriscoe.github.io/tree/main/docs/rag-chatbot).
 
 ## How it works
 

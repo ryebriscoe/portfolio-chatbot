@@ -1,4 +1,4 @@
-"""Build two summary documents that answer "big picture" questions (D18).
+"""Build two summary documents that answer "big picture" questions.
 
 Search returns only the top few chunks, so a question like "What languages
 does he know?" or "What is he taking right now?" can't be answered from
