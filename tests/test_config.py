@@ -5,7 +5,7 @@ def test_load_settings_defaults(monkeypatch):
     monkeypatch.delenv("GEN_MODEL", raising=False)
     monkeypatch.delenv("CONTENT_URL", raising=False)
     s = load_settings()
-    assert s.content_url == "https://ryebriscoe.github.io/chatbot-content.json"
+    assert s.content_url == "https://ariyabriscoe.dev/chatbot-content.json"
     assert s.embed_model == "BAAI/bge-small-en-v1.5"
     assert s.generator == "groq"
     assert s.reasoning_effort == "low"

@@ -77,7 +77,7 @@ def warmup():
 with gr.Blocks(title="Ask about Ariya") as demo:
     gr.Markdown(
         "# Ask about Ariya\n"
-        "Answers questions about [Ariya Briscoe's portfolio](https://ryebriscoe.github.io) "
+        "Answers questions about [Ariya Briscoe's portfolio](https://ariyabriscoe.dev) "
         "using only the site's content. Answers are AI-generated and may contain mistakes."
     )
     question = gr.Textbox(label="Question", placeholder="What has he built with Java?")

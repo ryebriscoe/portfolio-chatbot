@@ -10,7 +10,7 @@ pinned: false
 # Ask About Ariya
 
 A chatbot that answers questions about my portfolio,
-[ryebriscoe.github.io](https://ryebriscoe.github.io). It only uses what's on
+[ariyabriscoe.dev](https://ariyabriscoe.dev). It only uses what's on
 the site and links to where each answer came from.
 
 Built for the Generative AI with Large Language Models certificate
