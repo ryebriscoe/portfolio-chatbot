@@ -17,8 +17,8 @@ def settings(monkeypatch):
 
 
 @pytest.fixture
-def index(docs):
-    return Index(chunk_documents(docs), FakeEmbedder())
+def index(lc_docs):
+    return Index(chunk_documents(lc_docs), FakeEmbedder())
 
 
 def test_ask_streams_cumulative_then_done_with_sources(settings, index):
@@ -116,10 +116,10 @@ def test_failing_model_api_reports_unavailable_even_mid_answer(settings, index):
     assert events[-1] == {"error": "unavailable", "done": True}
 
 
-def test_bot_uses_a_refreshing_index(settings, docs):
+def test_bot_uses_a_refreshing_index(settings, lc_docs):
     from rag.refresh import RefreshingIndex
 
-    built = Index(chunk_documents(docs), FakeEmbedder())
+    built = Index(chunk_documents(lc_docs), FakeEmbedder())
     holder = RefreshingIndex(lambda: built, max_age=60, retry_after=10, background=False)
     bot = Bot(settings, holder, FakeGenerator())
     assert bot.warmup()["ready"] is True

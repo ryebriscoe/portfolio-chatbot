@@ -3,21 +3,31 @@ import json
 import httpx
 import pytest
 
-from rag.groq import GROQ_URL, GeneratorError, GroqGenerator
+from rag.groq import GeneratorError, GroqGenerator
 
-
-def sse(*chunks, done=True):
-    lines = [f"data: {json.dumps({'choices': [{'delta': c}]})}\n\n" for c in chunks]
-    if done:
-        lines.append("data: [DONE]\n\n")
-    return "".join(lines).encode()
-
-
-def generator_with(handler):
-    return GroqGenerator("test-model", api_key="k", client=httpx.Client(transport=httpx.MockTransport(handler)))
-
-
+GROQ_URL = "https://api.groq.com/openai/v1/chat/completions"
 MESSAGES = [{"role": "system", "content": "S"}, {"role": "user", "content": "hi"}]
+
+
+def event(delta=None, **extra):
+    """One streamed chunk in Groq's OpenAI-style format."""
+    chunk = {"id": "c", "object": "chat.completion.chunk", "created": 1, "model": "m", **extra}
+    if delta is not None:
+        chunk["choices"] = [{"index": 0, "delta": delta, "finish_reason": None}]
+    return f"data: {json.dumps(chunk)}\n\n"
+
+
+def sse(*deltas, done=True):
+    return ("".join(event(d) for d in deltas) + ("data: [DONE]\n\n" if done else "")).encode()
+
+
+def streamed(body):
+    return httpx.Response(200, content=body, headers={"content-type": "text/event-stream"})
+
+
+def generator_with(handler, model="test-model", **kwargs):
+    client = httpx.Client(transport=httpx.MockTransport(handler))
+    return GroqGenerator(model, api_key="k", http_client=client, **kwargs)
 
 
 def test_sends_an_openai_style_streaming_request():
@@ -27,15 +37,15 @@ def test_sends_an_openai_style_streaming_request():
         seen["url"] = str(request.url)
         seen["auth"] = request.headers["authorization"]
         seen["body"] = json.loads(request.content)
-        return httpx.Response(200, content=sse({"content": "ok"}))
+        return streamed(sse({"content": "ok"}))
 
     list(generator_with(handler).stream(MESSAGES, 0.2, 250))
     assert seen["url"] == GROQ_URL
     assert seen["auth"] == "Bearer k"
-    assert seen["body"] == {
-        "model": "test-model", "messages": MESSAGES, "temperature": 0.2,
-        "max_completion_tokens": 250, "stream": True,
-    }
+    body = seen["body"]
+    assert (body["model"], body["messages"], body["temperature"], body["max_tokens"], body["stream"]) == (
+        "test-model", MESSAGES, 0.2, 250, True)
+    assert "include_reasoning" not in body  # only reasoning models get the reasoning flags
 
 
 def test_reasoning_models_get_low_effort_and_no_visible_reasoning():
@@ -43,10 +53,9 @@ def test_reasoning_models_get_low_effort_and_no_visible_reasoning():
 
     def handler(request):
         seen["body"] = json.loads(request.content)
-        return httpx.Response(200, content=sse({"reasoning": "thinking..."}, {"content": "Answer."}))
+        return streamed(sse({"reasoning": "thinking..."}, {"content": "Answer."}))
 
-    gen = GroqGenerator("openai/gpt-oss-20b", api_key="k", reasoning_effort="low",
-                        client=httpx.Client(transport=httpx.MockTransport(handler)))
+    gen = generator_with(handler, model="openai/gpt-oss-20b", reasoning_effort="low")
     assert list(gen.stream(MESSAGES, 0.2, 1024)) == ["Answer."]
     assert seen["body"]["reasoning_effort"] == "low"
     assert seen["body"]["include_reasoning"] is False
@@ -54,19 +63,19 @@ def test_reasoning_models_get_low_effort_and_no_visible_reasoning():
 
 def test_streams_the_content_pieces_in_order():
     def handler(request):
-        return httpx.Response(200, content=sse({"role": "assistant"}, {"content": "He built "}, {"content": "an app."}))
+        return streamed(sse({"role": "assistant"}, {"content": "He built "}, {"content": "an app."}))
 
     assert list(generator_with(handler).stream(MESSAGES, 0.2, 250)) == ["He built ", "an app."]
 
 
-def test_stops_at_done_and_ignores_blank_and_comment_lines():
-    body = b": keep-alive\n\n" + sse({"content": "A"}) + b"data: {\"choices\": [{\"delta\": {\"content\": \"late\"}}]}\n\n"
-    assert list(generator_with(lambda r: httpx.Response(200, content=body)).stream(MESSAGES, 0.2, 250)) == ["A"]
+def test_stops_at_done_and_ignores_comment_lines():
+    body = b": keep-alive\n\n" + sse({"content": "A"}) + event({"content": "late"}).encode()
+    assert list(generator_with(lambda r: streamed(body)).stream(MESSAGES, 0.2, 250)) == ["A"]
 
 
 def test_strips_a_leading_think_block():
     def handler(request):
-        return httpx.Response(200, content=sse({"content": "<think>hmm</think>"}, {"content": "\n\nYes."}))
+        return streamed(sse({"content": "<think>hmm</think>"}, {"content": "\n\nYes."}))
 
     assert "".join(generator_with(handler).stream(MESSAGES, 0.2, 250)) == "Yes."
 
@@ -77,6 +86,18 @@ def test_http_errors_raise_generator_error_with_the_status(status):
     with pytest.raises(GeneratorError) as err:
         list(gen.stream(MESSAGES, 0.2, 250))
     assert err.value.status == status
+
+
+def test_rate_limit_is_not_retried():
+    calls = []
+
+    def handler(request):
+        calls.append(request)
+        return httpx.Response(429, json={"error": {"message": "slow down"}})
+
+    with pytest.raises(GeneratorError):
+        list(generator_with(handler).stream(MESSAGES, 0.2, 250))
+    assert len(calls) == 1  # the visitor hears "busy" right away
 
 
 def test_missing_api_key_fails_fast(monkeypatch):
@@ -91,23 +112,23 @@ def test_api_key_is_read_from_the_environment(monkeypatch):
 
     def handler(request):
         seen["auth"] = request.headers["authorization"]
-        return httpx.Response(200, content=sse({"content": "x"}))
+        return streamed(sse({"content": "x"}))
 
-    gen = GroqGenerator("m", client=httpx.Client(transport=httpx.MockTransport(handler)))
+    gen = GroqGenerator("m", http_client=httpx.Client(transport=httpx.MockTransport(handler)))
     list(gen.stream(MESSAGES, 0.2, 10))
     assert seen["auth"] == "Bearer from-env"
 
 
 def test_in_stream_error_raises_generator_error():
     body = sse({"content": "He "}, done=False) + b'data: {"error": {"message": "overloaded"}}\n\n'
-    gen = generator_with(lambda r: httpx.Response(200, content=body))
-    with pytest.raises(GeneratorError):
-        list(gen.stream(MESSAGES, 0.2, 250))
+    with pytest.raises(GeneratorError) as err:
+        list(generator_with(lambda r: streamed(body)).stream(MESSAGES, 0.2, 250))
+    assert err.value.status == 502
 
 
 def test_chunks_without_choices_are_skipped():
-    body = b'data: {"choices": [], "x_groq": {"usage": {}}}\n\n' + sse({"content": "ok"})
-    assert list(generator_with(lambda r: httpx.Response(200, content=body)).stream(MESSAGES, 0.2, 250)) == ["ok"]
+    body = event(choices=[], x_groq={"usage": {}}).encode() + sse({"content": "ok"})
+    assert list(generator_with(lambda r: streamed(body)).stream(MESSAGES, 0.2, 250)) == ["ok"]
 
 
 def test_network_errors_become_generator_errors():

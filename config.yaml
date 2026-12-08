@@ -9,6 +9,10 @@ generator: groq
 gen_model: openai/gpt-oss-20b       # Groq model id, chosen by the Groq comparison
 reasoning_effort: low               # gpt-oss thinks before answering; keep it short
 
+# --- chunking (LangChain RecursiveCharacterTextSplitter, sizes in words) ---
+chunk_max_words: 200      # body chunks are at most this many words
+chunk_overlap_words: 0    # words repeated between neighboring chunks
+
 # --- retrieval (finding the right chunks) ---
 # bge models expect this instruction in front of questions, not in front of chunks
 query_prefix: "Represent this sentence for searching relevant passages: "
@@ -19,7 +23,7 @@ min_score: 0.5            # chunks scoring below this are ignored; if none pass,
 
 # --- generation (writing the answer) ---
 history_turns: 2          # previous exchanges sent with each question
-temperature: 0.2
+temperature: 0.0           # repeatable answers, so eval runs agree
 max_new_tokens: 1024      # includes the model's hidden reasoning; the prompt keeps answers to 2-4 sentences
 max_question_chars: 500
 max_sources: 3

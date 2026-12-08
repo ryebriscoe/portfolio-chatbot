@@ -147,3 +147,10 @@ def test_select_sources_drops_pages_far_below_the_best_match():
     hits = [(best, 0.80), (near, 0.72), (far, 0.55)]
     assert [s["id"] for s in select_sources(hits, 3, margin=0.1)] == ["project-freelance", "about-about-me"]
     assert [s["id"] for s in select_sources(hits, 3)] == ["project-freelance", "about-about-me", "cst-300"]
+
+
+def test_build_messages_keeps_braces_in_visitor_text():
+    # Visitor text goes in as template values, so "{...}" must come out unchanged.
+    msgs = build_messages("Does he know {Java}?", [("What about {x}?", "a1")], [])
+    assert msgs[-1]["content"] == "Does he know {Java}?"
+    assert msgs[1]["content"] == "What about {x}?"

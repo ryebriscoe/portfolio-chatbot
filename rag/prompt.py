@@ -2,6 +2,9 @@
 
 import re
 
+from langchain_core.messages import convert_to_openai_messages
+from langchain_core.prompts import ChatPromptTemplate, MessagesPlaceholder
+
 from rag.chunker import Chunk
 
 SYSTEM_PROMPT = """You answer questions from recruiters about Ariya Briscoe, a Computer Science
@@ -29,6 +32,14 @@ NOT_COVERED_REPLY = (
     "That isn't covered on Ariya's portfolio. You can reach him at ariyabriscoe@gmail.com or LinkedIn."
 )
 MAX_TURN_CHARS = 2000
+
+# System rules plus retrieved context, then the recent chat, then the new question.
+# Visitor text only enters through variables, so braces in it are never read as template fields.
+PROMPT = ChatPromptTemplate.from_messages([
+    ("system", SYSTEM_PROMPT + "\n{context}"),
+    MessagesPlaceholder("history"),
+    ("human", "{question}"),
+])
 
 Hit = tuple[Chunk, float]
 
@@ -85,12 +96,10 @@ def format_context(hits: list[Hit]) -> str:
 
 
 def build_messages(question: str, history: list[tuple[str, str]], hits: list[Hit]) -> list[dict[str, str]]:
-    messages = [{"role": "system", "content": f"{SYSTEM_PROMPT}\n{format_context(hits)}"}]
-    for user, assistant in history:
-        messages.append({"role": "user", "content": user})
-        messages.append({"role": "assistant", "content": assistant})
-    messages.append({"role": "user", "content": question})
-    return messages
+    turns = [msg for user, assistant in history for msg in (("human", user), ("ai", assistant))]
+    messages = PROMPT.format_messages(context=format_context(hits), history=turns, question=question)
+    # Plain {"role", "content"} dicts work with both generators (ChatGroq and the HF model).
+    return convert_to_openai_messages(messages)
 
 
 def select_sources(hits: list[Hit], max_sources: int, margin: float | None = None) -> list[dict[str, str]]:
