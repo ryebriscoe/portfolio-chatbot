@@ -26,7 +26,7 @@ import yaml
 from eval.scoring import answer_ok, is_refusal, retrieval_hit, summarize, to_markdown
 from rag.config import load_settings
 from rag.pipeline import build_index
-from rag.prompt import retrieval_query
+from rag.prompt import is_not_covered, retrieval_query
 
 HERE = Path(__file__).resolve().parent
 
@@ -50,6 +50,8 @@ def _row(q, retrieved, answer=None, ttft=None, total=None):
     }
     if answer is not None:
         row["answer_ok"] = answer_ok(answer, q["must_include"], q["must_not_include"])
+        if q["group"] in ("answerable", "status") and is_not_covered(answer):
+            row["answer_ok"] = False  # a real answer must not also claim the site doesn't cover it
         row["refusal"] = is_refusal(answer)
     return row
 
