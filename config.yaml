@@ -23,7 +23,7 @@ min_score: 0.5            # chunks scoring below this are ignored; if none pass,
 
 # --- generation (writing the answer) ---
 history_turns: 2          # previous exchanges sent with each question
-temperature: 0.2
+temperature: 0.0           # repeatable answers, so eval runs agree
 max_new_tokens: 1024      # includes the model's hidden reasoning; the prompt keeps answers to 2-4 sentences
 max_question_chars: 500
 max_sources: 3

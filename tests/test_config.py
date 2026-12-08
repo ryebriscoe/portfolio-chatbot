@@ -14,7 +14,7 @@ def test_load_settings_defaults(monkeypatch):
     assert s.keyword_weight == 0.2
     assert s.query_prefix == "Represent this sentence for searching relevant passages: "
     assert s.history_turns == 2
-    assert s.temperature == 0.2
+    assert s.temperature == 0.0
     assert s.max_new_tokens == 1024
     assert s.max_question_chars == 500
     assert s.max_sources == 3
