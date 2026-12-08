@@ -25,3 +25,11 @@ def docs(fixture_path):
     from rag.content import load_documents
 
     return load_documents(fixture_path)
+
+
+@pytest.fixture
+def lc_docs(docs):
+    """The fixture docs as LangChain Documents, the chunker's input."""
+    from rag.loader import to_langchain
+
+    return [to_langchain(d) for d in docs]

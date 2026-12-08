@@ -7,10 +7,9 @@ from langchain_core.embeddings import Embeddings
 
 from rag.chunker import chunk_documents
 from rag.config import Settings
-from rag.content import load_documents
 from rag.generate import Generator, GeneratorError
 from rag.index import BgeEmbeddings, Index
-from rag.overview import overview_documents
+from rag.loader import PortfolioLoader
 from rag.prompt import (
     NOT_COVERED_REPLY,
     InvalidQuestion,
@@ -29,10 +28,10 @@ log = logging.getLogger("portfolio-chatbot")
 
 def build_index(settings: Settings, embedder: Embeddings | None = None) -> Index:
     """Load the site content and turn it into a searchable index."""
-    documents = load_documents(settings.content_url)
-    documents += overview_documents(documents)
+    documents = PortfolioLoader(settings.content_url).load()  # site pages plus the overviews
     embedder = embedder or BgeEmbeddings(settings.embed_model, settings.query_prefix)
-    return Index(chunk_documents(documents), embedder, settings.keyword_weight)
+    chunks = chunk_documents(documents, settings.chunk_max_words, settings.chunk_overlap_words)
+    return Index(chunks, embedder, settings.keyword_weight)
 
 
 class Bot:

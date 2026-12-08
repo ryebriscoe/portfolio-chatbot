@@ -20,6 +20,8 @@ def test_load_settings_defaults(monkeypatch):
     assert s.max_sources == 3
     assert s.source_margin == 0.1
     assert s.source_retrieval_weight == 0.5
+    assert s.chunk_max_words == 200
+    assert s.chunk_overlap_words == 0
     assert s.content_refresh_minutes == 60
     assert s.visitor_questions_per_minute == 10
     assert s.visitor_questions_per_day == 100
