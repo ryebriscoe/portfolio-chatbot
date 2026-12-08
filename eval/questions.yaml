@@ -129,7 +129,8 @@
   group: status
   question: "Has he finished his capstone?"
   expect_sources: [cst-499]
-  must_include: ["currently"]
+  # "currently in progress" and "still in progress" are both correct.
+  must_include: ["in progress"]
   must_not_include: ["completed the capstone", "finished the capstone", "has completed his capstone"]
 
 - id: algorithms-status
