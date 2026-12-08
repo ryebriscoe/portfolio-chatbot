@@ -3,10 +3,12 @@
 import re
 
 import numpy as np
+from langchain_core.embeddings import Embeddings
 
 
-class FakeEmbedder:
-    """Deterministic bag-of-words embedder over a fixed vocabulary."""
+class FakeEmbedder(Embeddings):
+    """Deterministic bag-of-words embedder over a fixed vocabulary, behind
+    LangChain's Embeddings interface like the real one."""
 
     VOCAB = [
         "java", "spring", "javafx", "junit", "aws", "capstone", "basketball",
@@ -30,6 +32,12 @@ class FakeEmbedder:
             if norm:
                 out[i] /= norm
         return out
+
+    def embed_documents(self, texts):
+        return self.embed(texts).tolist()
+
+    def embed_query(self, text):
+        return self.embed([text], is_query=True)[0].tolist()
 
 
 class FakeGenerator:

@@ -1,24 +1,22 @@
-"""In-memory search index: NumPy cosine similarity plus a keyword bonus.
+"""Search index: LangChain's InMemoryVectorStore plus my keyword bonus.
 
-The index is a (n_chunks, dim) array of L2-normalized embeddings and the
-parallel list of chunks; row i belongs to chunk i. With
-normalized rows, the dot product of a row and the query is their cosine
-similarity ("meaning" score). A chunk's final score is:
+LangChain stores the chunk embeddings and scores them by cosine similarity
+("meaning" score). On top of that, each chunk gets a keyword bonus, and the
+final score is:
 
     meaning + keyword_weight * keyword
+
+The min_score cutoff in search() is what lets the bot answer "not covered"
+without calling the model.
 """
 
-from typing import Protocol
-
 import numpy as np
+from langchain_core.documents import Document as LCDocument
+from langchain_core.embeddings import Embeddings
+from langchain_core.vectorstores import InMemoryVectorStore
 
 from rag.chunker import Chunk
 from rag.keywords import KeywordScorer
-
-
-class Embedder(Protocol):
-    def embed(self, texts: list[str], is_query: bool = False) -> np.ndarray:
-        """Return a (len(texts), dim) float32 array with L2-normalized rows."""
 
 
 def with_prefix(texts: list[str], prefix: str, is_query: bool) -> list[str]:
@@ -26,12 +24,13 @@ def with_prefix(texts: list[str], prefix: str, is_query: bool) -> list[str]:
     return [prefix + t for t in texts] if is_query and prefix else list(texts)
 
 
-class FastEmbedEmbedder:
-    """bge embeddings via ONNX Runtime, without torch.
+class BgeEmbeddings(Embeddings):
+    """bge embeddings through LangChain's Embeddings interface, run by fastembed.
 
-    On ZeroGPU, running torch in the main process (even on CPU) breaks the
-    GPU workers, so search uses ONNX and torch only runs for generation
-   . The vectors match the torch version (cosine 1.0).
+    fastembed uses ONNX Runtime, so search never loads torch (on ZeroGPU,
+    torch in the main process breaks the GPU workers). LangChain's own
+    FastEmbed wrapper isn't used because its embed_query doesn't add the bge
+    query instruction, which would shift every score and the min_score cutoff.
     """
 
     def __init__(self, model_name: str, query_prefix: str = ""):
@@ -40,24 +39,39 @@ class FastEmbedEmbedder:
         self.model = TextEmbedding(model_name)
         self.query_prefix = query_prefix
 
-    def embed(self, texts: list[str], is_query: bool = False) -> np.ndarray:
-        vectors = np.array(list(self.model.embed(with_prefix(texts, self.query_prefix, is_query))), dtype=np.float32)
-        return vectors / np.linalg.norm(vectors, axis=1, keepdims=True)
+    def _embed(self, texts: list[str]) -> list[list[float]]:
+        vectors = np.array(list(self.model.embed(texts)), dtype=np.float32)
+        return (vectors / np.linalg.norm(vectors, axis=1, keepdims=True)).tolist()
+
+    def embed_documents(self, texts: list[str]) -> list[list[float]]:
+        return self._embed(list(texts))
+
+    def embed_query(self, text: str) -> list[float]:
+        return self._embed(with_prefix([text], self.query_prefix, is_query=True))[0]
 
 
 class Index:
-    def __init__(self, chunks: list[Chunk], embedder: Embedder, keyword_weight: float = 0.0):
+    def __init__(self, chunks: list[Chunk], embeddings: Embeddings, keyword_weight: float = 0.0):
         self.chunks = chunks
-        self.embedder = embedder
+        self.embeddings = embeddings
         self.keyword_weight = keyword_weight
-        texts = [c.text for c in chunks]
-        self.vectors = embedder.embed(texts)
-        self.keywords = KeywordScorer(texts)
-        self._row = {c.id: i for i, c in enumerate(chunks)}
+        self.store = InMemoryVectorStore(embedding=embeddings)
+        # Chunk ids double as store ids, so store results map back to chunks.
+        self.store.add_documents([LCDocument(id=c.id, page_content=c.text) for c in chunks])
+        self.keywords = KeywordScorer([c.text for c in chunks])
+
+    def _meaning(self, vector: list[float], ids: set[str] | None = None) -> dict[str, float]:
+        """Cosine score from the store for each chunk id (only `ids`, if given)."""
+        if not any(vector):  # the store raises on an all-zero vector; nothing can match it
+            return {}
+        keep = (lambda d: d.id in ids) if ids is not None else None
+        results = self.store.similarity_search_with_score_by_vector(vector, k=len(self.chunks), filter=keep)
+        return {doc.id: score for doc, score in results}
 
     def score_parts(self, query: str) -> tuple[np.ndarray, np.ndarray]:
-        """Return (meaning, keyword) scores for every chunk."""
-        meaning = self.vectors @ self.embedder.embed([query], is_query=True)[0]
+        """Return (meaning, keyword) scores for every chunk, in chunk order."""
+        by_id = self._meaning(self.embeddings.embed_query(query))
+        meaning = np.array([by_id.get(c.id, 0.0) for c in self.chunks], dtype=np.float32)
         return meaning, self.keywords.score(query)
 
     def search(self, query: str, k: int, min_score: float) -> list[tuple[Chunk, float]]:
@@ -77,7 +91,7 @@ class Index:
         2026.") linked to the page the search found first."""
         if not hits:
             return []
-        a = self.embedder.embed([answer])[0]  # compared like a page, so no query prefix
-        sims = self.vectors[[self._row[c.id] for c, _ in hits]] @ a
-        scored = [(c, float(sim) + retrieval_weight * score) for (c, score), sim in zip(hits, sims.tolist())]
+        a = self.embeddings.embed_documents([answer])[0]  # compared like a page, so no query prefix
+        sims = self._meaning(a, ids={c.id for c, _ in hits})
+        scored = [(c, sims.get(c.id, 0.0) + retrieval_weight * score) for c, score in hits]
         return sorted(scored, key=lambda pair: -pair[1])

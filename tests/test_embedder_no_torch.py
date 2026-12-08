@@ -7,9 +7,9 @@ pytest.importorskip("fastembed")
 
 SCRIPT = """
 import sys
-from rag.index import FastEmbedEmbedder
-v = FastEmbedEmbedder("BAAI/bge-small-en-v1.5", "Q: ").embed(["hello"], is_query=True)
-assert v.shape == (1, 384), v.shape
+from rag.index import BgeEmbeddings
+v = BgeEmbeddings("BAAI/bge-small-en-v1.5", "Q: ").embed_query("hello")
+assert len(v) == 384, len(v)
 print("torch" in sys.modules)
 """
 
