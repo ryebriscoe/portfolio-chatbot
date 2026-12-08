@@ -6,6 +6,7 @@ from rag.prompt import (
     NOT_COVERED_REPLY,
     InvalidQuestion,
     build_messages,
+    drop_stray_not_covered,
     format_context,
     is_not_covered,
     retrieval_query,
@@ -154,3 +155,12 @@ def test_build_messages_keeps_braces_in_visitor_text():
     msgs = build_messages("Does he know {Java}?", [("What about {x}?", "a1")], [])
     assert msgs[-1]["content"] == "Does he know {Java}?"
     assert msgs[1]["content"] == "What about {x}?"
+
+def test_drop_stray_not_covered_keeps_the_real_answer():
+    mixed = ("The CST 499 Capstone is still in progress. That isn\u2019t covered on Ariya\u2019s "
+             "portfolio. You can reach him at ariyabriscoe@gmail.com or LinkedIn.")
+    assert drop_stray_not_covered(mixed) == "The CST 499 Capstone is still in progress."
+    assert drop_stray_not_covered(NOT_COVERED_REPLY) == NOT_COVERED_REPLY
+    assert drop_stray_not_covered("He completed CST 438.") == "He completed CST 438."
+    lead_in = "I’m sorry, but That isn’t covered on Ariya’s portfolio. You can reach him at ariyabriscoe@gmail.com or LinkedIn."
+    assert drop_stray_not_covered(lead_in) == lead_in
