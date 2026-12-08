@@ -3,11 +3,13 @@
 Modes:
   retrieval  embed + search only, on CPU (no model)        -> retrieval hit rate
   local      full pipeline with gen_model in this process  -> all metrics (Colab GPU)
+  groq       full pipeline in this process, answers from Groq -> all metrics (needs GROQ_API_KEY)
   space      call the deployed Space through gradio_client -> all metrics
 
 Examples:
   python -m eval.run_eval --mode retrieval --label "baseline retrieval"
   python -m eval.run_eval --mode local --4bit --label "qwen 7b"
+  python -m eval.run_eval --mode groq --label "langchain branch"
   python -m eval.run_eval --mode space --space user/ask-about-ariya --label "on Space"
 """
 
@@ -70,14 +72,16 @@ def run_retrieval(questions, settings):
     ]
 
 
-def run_local(questions, settings, four_bit):
-    from rag.generate import HFGenerator
+def run_local(questions, settings, generator, delay=0.0):
+    """Run the whole pipeline in this process with the given answer generator."""
     from rag.pipeline import Bot
 
     index = build_index(settings)
-    bot = Bot(settings, index, HFGenerator(settings.gen_model, load_in_4bit=four_bit))
+    bot = Bot(settings, index, generator)
     rows = []
-    for q in questions:
+    for i, q in enumerate(questions):
+        if i and delay:
+            time.sleep(delay)  # stay under the model API's per-minute limit
         retrieved = _doc_ids(index.search(retrieval_query(q["question"], []), settings.top_k, settings.min_score))
         final, ttft, total = _timed(bot.ask(q["question"], []))
         rows.append(_row(q, retrieved, final.get("answer", final.get("error", "")), ttft, total))
@@ -101,11 +105,11 @@ def run_space(questions, space_id, delay=0.0):
 
 def main(argv=None):
     p = argparse.ArgumentParser(description=__doc__, formatter_class=argparse.RawDescriptionHelpFormatter)
-    p.add_argument("--mode", choices=["retrieval", "local", "space"], required=True)
+    p.add_argument("--mode", choices=["retrieval", "local", "groq", "space"], required=True)
     p.add_argument("--space", help="Space id for --mode space, e.g. user/ask-about-ariya")
     p.add_argument("--label", default="")
     p.add_argument("--delay", type=float, default=6.5,
-                   help="seconds between questions in space mode (the Space allows 10 a minute per visitor)")
+                   help="seconds between questions in space and groq modes (stays under per-minute limits)")
     p.add_argument("--4bit", dest="four_bit", action="store_true", help="load gen_model in 4-bit (Colab T4)")
     args = p.parse_args(argv)
     if hasattr(sys.stdout, "reconfigure"):
@@ -116,7 +120,15 @@ def main(argv=None):
     if args.mode == "retrieval":
         rows, model = run_retrieval(questions, settings), "retrieval only"
     elif args.mode == "local":
-        rows, model = run_local(questions, settings, args.four_bit), settings.gen_model
+        from rag.generate import HFGenerator
+
+        generator = HFGenerator(settings.gen_model, load_in_4bit=args.four_bit)
+        rows, model = run_local(questions, settings, generator), settings.gen_model
+    elif args.mode == "groq":
+        from rag.groq import GroqGenerator
+
+        generator = GroqGenerator(settings.gen_model, reasoning_effort=settings.reasoning_effort)
+        rows, model = run_local(questions, settings, generator, args.delay), f"{settings.gen_model} on Groq (local)"
     else:
         if not args.space:
             p.error("--space is required with --mode space")
