@@ -53,6 +53,21 @@ def is_not_covered(answer: str) -> bool:
     return "isn't covered on ariya's portfolio" in answer.lower().replace("’", "'")
 
 
+_NOT_COVERED_SENTENCE = re.compile(
+    r"\s*That isn['’]t covered on Ariya['’]s portfolio\.?(\s*You can reach him\b.*?(?:\.(?=\s|$)|$))?",
+    re.IGNORECASE,
+)
+
+
+def drop_stray_not_covered(answer: str) -> str:
+    """Remove the rule-2 sentence when the model tacked it onto a real answer.
+
+    Only when what is left is a whole sentence, so a refusal that merely leads
+    into it ("I'm sorry, but that isn't covered...") stays intact."""
+    rest = _NOT_COVERED_SENTENCE.sub("", answer).strip()
+    return rest if rest.endswith((".", "!", "?")) else answer
+
+
 def validate_question(question: object, max_chars: int) -> str:
     if not isinstance(question, str) or not question.strip():
         raise InvalidQuestion("empty")

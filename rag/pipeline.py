@@ -14,6 +14,7 @@ from rag.prompt import (
     NOT_COVERED_REPLY,
     InvalidQuestion,
     build_messages,
+    drop_stray_not_covered,
     is_not_covered,
     retrieval_query,
     sanitize_history,
@@ -86,7 +87,7 @@ class Bot:
             return
 
         # 4. Attach sources, unless the model said the site doesn't cover it.
-        answer = answer.strip()
+        answer = drop_stray_not_covered(answer.strip())
         if is_not_covered(answer):
             sources = []
         else:  # link the retrieved pages closest to what the answer says
