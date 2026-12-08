@@ -29,8 +29,7 @@ class GroqGenerator:
     def _chat_model(self, temperature: float, max_new_tokens: int) -> ChatGroq:
         extra = {}
         if self.reasoning_effort:  # reasoning models: think briefly, show only the answer
-            # include_reasoning is Groq's own flag (ChatGroq has no field for it). It is used
-            # instead of reasoning_format="hidden" to keep the request the same as before LangChain.
+            # include_reasoning is Groq's own flag; ChatGroq has no field for it.
             extra["include_reasoning"] = False
         return ChatGroq(
             model=self.model,
