@@ -6,3 +6,7 @@ transformers==5.22.2
 accelerate==1.15.0
 pyyaml==6.0.3
 httpx==0.28.1
+# LangChain: loader, splitter, embeddings interface, vector store, prompt, and the Groq chat model.
+langchain-core==1.9.2
+langchain-text-splitters==1.2.0
+langchain-groq==1.2.1
